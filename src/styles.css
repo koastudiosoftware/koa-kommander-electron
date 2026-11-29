@@ -40,6 +40,11 @@
   box-sizing: border-box;
 }
 
+/* Suppress the browser's mouse-click focus ring; keyboard focus stays visible. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
 body {
   margin: 0;
   height: 100vh;
