@@ -97,18 +97,115 @@ async function availableCopyName(source, destination, isDirectory) {
  * @param {*} env The environment variables to use.
  * @returns The PowerShell script output.
  */
-function runPowerShell(script, env = {}) {
+function runPowerShell(script, env = {}, timeout = 10000) {
   return new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-Command', script], {
       encoding: 'utf8',
       windowsHide: true,
-      timeout: 10000,
+      timeout,
       env: { ...process.env, ...env }
     }, (error, stdout, stderr) => {
       if (error) reject(new Error((stderr || error.message).trim()));
       else resolve(stdout.trim());
     });
   });
+}
+
+async function requestSafeDeviceEject(driveName) {
+  const script = String.raw`$ErrorActionPreference = 'Stop'
+$driveLetter = $env:KOA_KOMMANDER_DRIVE.TrimEnd(':')
+$partition = Get-Partition -DriveLetter $driveLetter | Select-Object -First 1
+if (-not $partition) { throw "Windows could not map $env:KOA_KOMMANDER_DRIVE to a disk." }
+$disk = Get-Disk -Number $partition.DiskNumber
+$device = Get-CimInstance -ClassName Win32_DiskDrive -Filter ("Index={0}" -f $disk.Number)
+if (-not $device -or -not $device.PNPDeviceID) { throw "Windows could not find the device behind $env:KOA_KOMMANDER_DRIVE." }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class KoaSafeDeviceEject {
+  [DllImport("cfgmgr32.dll", EntryPoint = "CM_Locate_DevNodeW", CharSet = CharSet.Unicode)]
+  public static extern int LocateDevNode(out UInt32 devInst, string deviceId, UInt32 flags);
+  [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_Parent")]
+  public static extern int GetParent(out UInt32 parentDevInst, UInt32 devInst, UInt32 flags);
+  [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_Device_IDW", CharSet = CharSet.Unicode)]
+  public static extern int GetDeviceId(UInt32 devInst, StringBuilder deviceId, UInt32 bufferLength, UInt32 flags);
+  [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_Status")]
+  public static extern int GetDevNodeStatus(out UInt32 status, out UInt32 problem, UInt32 devInst, UInt32 flags);
+  [DllImport("cfgmgr32.dll", EntryPoint = "CM_Request_Device_EjectW", CharSet = CharSet.Unicode)]
+  public static extern int RequestDeviceEject(UInt32 devInst, out int vetoType, StringBuilder vetoName, UInt32 nameLength, UInt32 flags);
+}
+'@
+[UInt32]$devInst = 0
+$locateResult = [KoaSafeDeviceEject]::LocateDevNode([ref]$devInst, [string]$device.PNPDeviceID, [UInt32]0)
+if ($locateResult -ne 0) {
+  [PSCustomObject]@{ success = $false; error = "Windows could not locate the USB device (Configuration Manager code $locateResult)." } | ConvertTo-Json -Compress
+  exit 0
+}
+$ejectDevInst = $devInst
+$ejectDeviceId = [string]$device.PNPDeviceID
+$currentDevInst = $devInst
+for ($depth = 0; $depth -lt 16; $depth++) {
+  [UInt32]$status = 0
+  [UInt32]$problem = 0
+  $statusResult = [KoaSafeDeviceEject]::GetDevNodeStatus([ref]$status, [ref]$problem, $currentDevInst, [UInt32]0)
+  if ($statusResult -eq 0 -and ($status -band [UInt32]0x00004000) -ne 0) {
+    $idBuffer = New-Object System.Text.StringBuilder 1024
+    $idResult = [KoaSafeDeviceEject]::GetDeviceId($currentDevInst, $idBuffer, [UInt32]1024, [UInt32]0)
+    if ($idResult -eq 0) {
+      $ejectDevInst = $currentDevInst
+      $ejectDeviceId = $idBuffer.ToString()
+      break
+    }
+  }
+  [UInt32]$parentDevInst = 0
+  $parentResult = [KoaSafeDeviceEject]::GetParent([ref]$parentDevInst, $currentDevInst, [UInt32]0)
+  if ($parentResult -ne 0) { break }
+  $currentDevInst = $parentDevInst
+}
+$vetoType = 0
+$vetoName = New-Object System.Text.StringBuilder 260
+$ejectResult = [KoaSafeDeviceEject]::RequestDeviceEject($ejectDevInst, [ref]$vetoType, $vetoName, [UInt32]260, [UInt32]0)
+if ($ejectResult -ne 0 -and $ejectDevInst -eq $devInst -and ($vetoType -eq 8 -or $vetoType -eq 10)) {
+  $parentSearch = $devInst
+  for ($depth = 0; $depth -lt 16; $depth++) {
+    [UInt32]$parentDevInst = 0
+    $parentResult = [KoaSafeDeviceEject]::GetParent([ref]$parentDevInst, $parentSearch, [UInt32]0)
+    if ($parentResult -ne 0) { break }
+    [UInt32]$parentStatus = 0
+    [UInt32]$parentProblem = 0
+    $parentStatusResult = [KoaSafeDeviceEject]::GetDevNodeStatus([ref]$parentStatus, [ref]$parentProblem, $parentDevInst, [UInt32]0)
+    if ($parentStatusResult -eq 0 -and ($parentStatus -band [UInt32]0x00004000) -ne 0) {
+      $parentIdBuffer = New-Object System.Text.StringBuilder 1024
+      $parentIdResult = [KoaSafeDeviceEject]::GetDeviceId($parentDevInst, $parentIdBuffer, [UInt32]1024, [UInt32]0)
+      if ($parentIdResult -eq 0) {
+        $parentVetoName = New-Object System.Text.StringBuilder 260
+        $parentVetoType = 0
+        $parentEjectResult = [KoaSafeDeviceEject]::RequestDeviceEject($parentDevInst, [ref]$parentVetoType, $parentVetoName, [UInt32]260, [UInt32]0)
+        $ejectDeviceId = $parentIdBuffer.ToString()
+        $vetoType = $parentVetoType
+        $vetoName = $parentVetoName
+        $ejectResult = $parentEjectResult
+        break
+      }
+    }
+    $parentSearch = $parentDevInst
+  }
+}
+if ($ejectResult -eq 0) {
+  [PSCustomObject]@{ success = $true; error = $null; targetDeviceId = $ejectDeviceId } | ConvertTo-Json -Compress
+  exit 0
+}
+$vetoReasons = @('Unknown reason', 'Legacy device', 'Pending close', 'Windows application', 'Windows service', 'Open file or handle', 'Device veto', 'Driver veto', 'Unsupported removal request', 'Insufficient power', 'Device cannot be disabled', 'Legacy driver', 'Insufficient privileges', 'Already removed', 'User veto', 'Restart required')
+$reason = if ($vetoType -ge 0 -and $vetoType -lt $vetoReasons.Count) { $vetoReasons[$vetoType] } else { "Configuration Manager error $ejectResult" }
+$vetoDetail = $vetoName.ToString()
+$message = if ($vetoDetail) { "Windows blocked safe removal: $reason ($vetoDetail). Close anything using the drive and try again." } else { "Windows blocked safe removal: $reason." }
+[PSCustomObject]@{ success = $false; error = $message; vetoType = $vetoType; vetoName = $vetoDetail; targetDeviceId = $ejectDeviceId; result = $ejectResult } | ConvertTo-Json -Compress`;
+  const output = await runPowerShell(script, { KOA_KOMMANDER_DRIVE: driveName }, 20000);
+  let result;
+  try { result = JSON.parse(output); }
+  catch { throw new Error(output || 'Windows returned an invalid safe-removal response.'); }
+  if (!result.success) throw new Error(result.error || 'Windows refused to eject the drive.');
 }
 
 function removeJsonComments(source) {
@@ -341,7 +438,7 @@ async function scanFolderSize(rootPath, scan, sendProgress) {
 async function getWindowsDriveMetadata(forceRefresh = false) {
   if (!forceRefresh && Date.now() - windowsDriveMetadataCache.loadedAt < 1500) return windowsDriveMetadataCache.drives;
   if (windowsDriveMetadataPending) return windowsDriveMetadataPending;
-  const script = "$items = [System.IO.DriveInfo]::GetDrives() | ForEach-Object { $label = ''; if ($_.IsReady) { try { $label = $_.VolumeLabel } catch {} }; [PSCustomObject]@{ name = $_.Name; label = $label; driveType = [int]$_.DriveType } }; ConvertTo-Json -InputObject @($items) -Compress";
+  const script = "$items = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.Name -match '^[A-Za-z]:\\\\$' } | ForEach-Object { $label = ''; $driveType = [int]$_.DriveType; $busType = ''; if ($_.IsReady) { try { $label = $_.VolumeLabel } catch {} }; if ($driveType -ne 2) { try { $partition = Get-Partition -DriveLetter $_.Name.Substring(0, 1) -ErrorAction Stop | Select-Object -First 1; if ($partition) { $disk = Get-Disk -Number $partition.DiskNumber -ErrorAction Stop; $busType = [string]$disk.BusType } } catch {} }; [PSCustomObject]@{ name = $_.Name; label = $label; driveType = $driveType; busType = $busType; canEject = ($driveType -eq 2 -or $busType -eq 'USB') } }; ConvertTo-Json -InputObject @($items) -Compress";
   windowsDriveMetadataPending = (async () => {
     let drives = new Map();
     try {
@@ -573,7 +670,7 @@ ipcMain.handle('fs:roots', async () => {
           path: drive,
           label: metadata?.label || '',
           driveType: metadata?.driveType ?? null,
-          canEject: metadata?.driveType === 2,
+          canEject: metadata?.canEject === true,
           isDirectory: true
         });
       } catch { /* Skip unavailable drives. */ }
@@ -589,28 +686,30 @@ ipcMain.handle('fs:eject-drive', async (_event, driveRoot) => {
     return { ok: false, error: 'This drive cannot be ejected.' };
   }
   const metadata = await getWindowsDriveMetadata(true);
-  if (metadata.get(driveRoot.toUpperCase())?.driveType !== 2) {
+  if (metadata.get(driveRoot.toUpperCase())?.canEject !== true) {
     return { ok: false, error: 'Windows does not identify this as a removable drive.' };
   }
 
   const affectedWatchers = [];
   const normalizedRoot = path.resolve(driveRoot);
   for (const [key, record] of directoryWatchers) {
-    if (record.webContentsId !== _event.sender.id) continue;
     if (record.directory.toLowerCase().startsWith(normalizedRoot.toLowerCase())) {
-      affectedWatchers.push({ webContents: record.webContents, side: key.split(':').at(-1), directory: record.directory });
+      affectedWatchers.push({ key, webContents: record.webContents, side: key.split(':').at(-1), directory: record.directory });
       closeDirectoryWatcher(key);
     }
   }
 
   try {
     const driveName = driveRoot.slice(0, 2);
-    const script = "$shell = New-Object -ComObject Shell.Application; $computer = $shell.Namespace(17); $drive = $computer.ParseName($env:KOA_KOMMANDER_DRIVE); if (-not $drive) { throw 'Windows could not find the drive.' }; $drive.InvokeVerb('Eject')";
-    await runPowerShell(script, { KOA_KOMMANDER_DRIVE: driveName });
+    await requestSafeDeviceEject(driveName);
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
       try { await fs.access(driveRoot); }
-      catch {
+      catch (error) {
+        if (!['ENOENT', 'ENODEV', 'ENXIO'].includes(error.code)) throw error;
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) win.webContents.send('fs:drive-ejected', { driveRoot });
+        }
         return { ok: true, affected: affectedWatchers.map(({ side, directory }) => ({ side, directory })) };
       }
       await new Promise((resolve) => setTimeout(resolve, 250));

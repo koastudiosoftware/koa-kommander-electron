@@ -37,6 +37,27 @@ export function initDrivesService(config) {
       });
   });
 
+  window.fileManager.onDriveEjected(async ({ driveRoot }) => {
+    try {
+      const remainingRoots = await window.fileManager.roots();
+      setDetectedDrives(remainingRoots);
+      refreshDriveButtonGroups();
+      const fallback = remainingRoots.find(
+        (root) => root.path.toLowerCase() !== driveRoot.toLowerCase(),
+      );
+      const affectedSides = ["left", "right"].filter((side) =>
+        panels[side].path?.toLowerCase().startsWith(driveRoot.toLowerCase()),
+      );
+      for (const side of affectedSides) {
+        panels[side].watchPath = null;
+        const target = fallback?.path || (await window.fileManager.list()).path;
+        await navigate(side, target);
+      }
+    } catch (error) {
+      toast(`Drive ejected, but the panels could not refresh: ${error.message}`);
+    }
+  });
+
   // Global mousedown listener to dismiss drive context menu
   document.addEventListener("mousedown", (event) => {
     if (!driveContextMenu.contains(event.target)) {
@@ -53,7 +74,6 @@ export function initDrivesService(config) {
     const open = event.target.closest("[data-open-drive]");
     if (!eject && !open) return;
     const rootPath = driveContextRoot;
-    const side = driveContextSide;
     driveContextMenu.hidden = true;
     driveContextSide = null;
     driveContextRoot = null;
@@ -68,31 +88,6 @@ export function initDrivesService(config) {
       return;
     }
     toast(`Ejected ${rootPath.slice(0, 2)}.`);
-    const remainingRoots = await window.fileManager.roots();
-    setDetectedDrives(remainingRoots);
-    refreshDriveButtonGroups();
-    const fallback = remainingRoots.find(
-      (root) => root.path.toLowerCase() !== rootPath.toLowerCase(),
-    );
-    const affectedSides = new Set(
-      (result.affected || []).map((item) => item.side),
-    );
-    for (const candidate of ["left", "right"]) {
-      if (
-        panels[candidate].path?.toLowerCase().startsWith(rootPath.toLowerCase())
-      )
-        affectedSides.add(candidate);
-    }
-    if (
-      side &&
-      panels[side].path?.toLowerCase().startsWith(rootPath.toLowerCase())
-    )
-      affectedSides.add(side);
-    for (const affectedSide of affectedSides) {
-      panels[affectedSide].watchPath = null;
-      const target = fallback?.path || (await window.fileManager.list()).path;
-      await navigate(affectedSide, target);
-    }
   });
 }
 

@@ -11,6 +11,11 @@ contextBridge.exposeInMainWorld("fileManager", {
     return () =>
       ipcRenderer.removeListener("fs:restore-directory-watch", listener);
   },
+  onDriveEjected: (callback) => {
+    const listener = (_event, request) => callback(request);
+    ipcRenderer.on("fs:drive-ejected", listener);
+    return () => ipcRenderer.removeListener("fs:drive-ejected", listener);
+  },
   watchDirectory: (side, directory) =>
     ipcRenderer.invoke("fs:watch-directory", { side, directory }),
   onDirectoryChanged: (callback) => {

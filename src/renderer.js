@@ -225,8 +225,6 @@ let directorySetMenuSide = null;
 let detectedDrives = [];
 
 const driveContextMenu = document.querySelector("#drive-context-menu");
-let driveContextSide = null;
-let driveContextRoot = null;
 const dropActionMenu = document.querySelector("#drop-action-menu");
 const conflictBackdrop = document.querySelector("#conflict-backdrop");
 const conflictItems = document.querySelector("#conflict-items");
@@ -673,76 +671,6 @@ async function navigate(
     return false;
   }
 }
-
-driveContextMenu.addEventListener("click", async (event) => {
-  if (!driveContextRoot) return;
-  const eject = event.target.closest("[data-eject-drive]");
-  const open = event.target.closest("[data-open-drive]");
-  if (!eject && !open) return;
-  const rootPath = driveContextRoot;
-  const side = driveContextSide;
-  driveContextMenu.hidden = true;
-  driveContextSide = null;
-  driveContextRoot = null;
-  if (open) {
-    const result = await window.fileManager.openInFileManager(rootPath);
-    if (result?.error) toast(result.error);
-    return;
-  }
-  const result = await window.fileManager.ejectDrive(rootPath);
-  if (!result.ok) {
-    toast(result.error || `Could not eject ${rootPath.slice(0, 2)}.`);
-    return;
-  }
-  toast(`Ejected ${rootPath.slice(0, 2)}.`);
-  const remainingRoots = await window.fileManager.roots();
-  detectedDrives = remainingRoots;
-  refreshDriveButtonGroups();
-  const fallback = remainingRoots.find(
-    (root) => root.path.toLowerCase() !== rootPath.toLowerCase(),
-  );
-  const affectedSides = new Set(
-    (result.affected || []).map((item) => item.side),
-  );
-  for (const candidate of ["left", "right"]) {
-    if (
-      panels[candidate].path?.toLowerCase().startsWith(rootPath.toLowerCase())
-    )
-      affectedSides.add(candidate);
-  }
-  if (
-    side &&
-    panels[side].path?.toLowerCase().startsWith(rootPath.toLowerCase())
-  )
-    affectedSides.add(side);
-  for (const affectedSide of affectedSides) {
-    panels[affectedSide].watchPath = null;
-    const target = fallback?.path || (await window.fileManager.list()).path;
-    await navigate(affectedSide, target);
-  }
-});
-
-document.addEventListener("mousedown", (event) => {
-  if (!driveContextMenu.contains(event.target)) {
-    driveContextMenu.hidden = true;
-    driveContextSide = null;
-    driveContextRoot = null;
-  }
-});
-
-window.fileManager.onRestoreDirectoryWatch(({ side, directory }) => {
-  const panel = panels[side];
-  if (!panel || panel.path !== directory) return;
-  panel.watchPath = directory;
-  window.fileManager
-    .watchDirectory(side, directory)
-    .then((result) => {
-      if (!result.ok && panel.watchPath === directory) panel.watchPath = null;
-    })
-    .catch(() => {
-      if (panel.watchPath === directory) panel.watchPath = null;
-    });
-});
 
 // ============================================================================
 // 11. THUMBNAILS, STATUS & HISTORY
