@@ -137,10 +137,12 @@ function compareEntries(panel, a, b) {
 function renderEntries(side, panels, preferences) {
   const panel = panels[side];
   const atRoot = isRootPath(panel.path);
+  const isHiddenName = (name) =>
+    name.startsWith(".") || name.toLocaleLowerCase() === "desktop.ini";
 
   if (panel.view === "details") {
     const visibleEntries = panel.entries.filter(
-      (entry) => preferences.showHidden || !entry.name.startsWith("."),
+      (entry) => preferences.showHidden || !isHiddenName(entry.name),
     );
     const sortedEntries = [...visibleEntries].sort((a, b) => {
       if (preferences.groupFolders && a.isDirectory !== b.isDirectory)
@@ -170,7 +172,7 @@ function renderEntries(side, panels, preferences) {
   // Thumbnails View
   const tileSize = panel.iconSize + 48;
   const visibleEntries = panel.entries.filter(
-    (entry) => preferences.showHidden || !entry.name.startsWith("."),
+    (entry) => preferences.showHidden || !isHiddenName(entry.name),
   );
   const orderedEntries = [...visibleEntries].sort((a, b) => {
     if (preferences.groupFolders && a.isDirectory !== b.isDirectory)
