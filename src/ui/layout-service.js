@@ -23,7 +23,6 @@ export function initLayoutService(config) {
   splitterElement.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     splitterElement.focus({ preventScroll: true });
-    event.preventDefault();
     resizingPointerId = event.pointerId;
     splitterElement.classList.add("is-dragging");
     splitterElement.setPointerCapture(event.pointerId);
@@ -52,7 +51,11 @@ export function initLayoutService(config) {
 
   splitterElement.addEventListener("pointerup", stopPanelResize);
   splitterElement.addEventListener("pointercancel", stopPanelResize);
-  splitterElement.addEventListener("pointercancel", stopPanelResize);
+  splitterElement.addEventListener("dblclick", (event) => {
+    event.preventDefault();
+    setPanelRatio(0.5);
+    if (persistLayoutCallback) persistLayoutCallback();
+  });
   splitterElement.addEventListener("keydown", (event) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
