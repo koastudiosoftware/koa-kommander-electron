@@ -144,6 +144,7 @@ const defaultPreferences = {
   directorySets: [],
   directorySetSort: "manual",
   directoryViewStates: {},
+  defaultThumbnailSize: 48,
   thumbnailCachePath: "",
   keyboardShortcuts: defaultKeyboardShortcuts(),
 };
@@ -155,6 +156,15 @@ preferences.keyboardShortcuts = normalizeKeyboardShortcuts(preferences.keyboardS
 
 if (typeof preferences.thumbnailCachePath !== "string")
   preferences.thumbnailCachePath = "";
+
+function normalizeThumbnailSize(size, fallback = 48) {
+  if (!Number.isFinite(Number(size))) return fallback;
+  return Math.max(32, Math.min(160, 32 + Math.round((Number(size) - 32) / 8) * 8));
+}
+
+preferences.defaultThumbnailSize = normalizeThumbnailSize(
+  preferences.defaultThumbnailSize,
+);
 
 if (!["manual", "alphabetical"].includes(preferences.directorySetSort))
   preferences.directorySetSort = "manual";
@@ -192,9 +202,8 @@ function saveDirectoryViewState(directory, panel) {
   if (!key) return;
   preferences.directoryViewStates[key] = {
     view: panel.view === "icons" ? "icons" : "details",
-    iconSize: Number.isFinite(panel.iconSize)
-      ? Math.max(32, Math.min(160, panel.iconSize))
-      : 48,
+    iconSize: normalizeThumbnailSize(panel.iconSize),
+    thumbnailSizeCustomized: panel.thumbnailSizeCustomized === true,
   };
   persistPreferences(preferences);
 }
@@ -203,12 +212,20 @@ function restoreDirectoryViewState(directory, panel) {
   const state = preferences.directoryViewStates[directoryViewKey(directory)];
   if (state && (state.view === "icons" || state.view === "details")) {
     panel.view = state.view;
-    panel.iconSize = Number.isFinite(state.iconSize)
-      ? Math.max(32, Math.min(160, 32 + Math.round((state.iconSize - 32) / 8) * 8))
-      : 48;
+    const hasCachedSize = Number.isFinite(state.iconSize);
+    const isLegacyCachedSize =
+      state.thumbnailSizeCustomized === undefined &&
+      hasCachedSize &&
+      (state.view === "icons" || normalizeThumbnailSize(state.iconSize) !== 48);
+    panel.thumbnailSizeCustomized =
+      state.thumbnailSizeCustomized === true || isLegacyCachedSize;
+    panel.iconSize = panel.thumbnailSizeCustomized && hasCachedSize
+      ? normalizeThumbnailSize(state.iconSize)
+      : preferences.defaultThumbnailSize;
   } else {
     panel.view = "details";
-    panel.iconSize = 48;
+    panel.thumbnailSizeCustomized = false;
+    panel.iconSize = preferences.defaultThumbnailSize;
   }
 }
 
@@ -970,6 +987,7 @@ function showBackgroundContextMenu(x, y, side) {
       else {
         panel.view = "icons";
         panel.iconSize = Number(preset);
+        panel.thumbnailSizeCustomized = true;
       }
       applyPanelMenuChange();
     }),
@@ -1532,9 +1550,27 @@ settingsContent.addEventListener("change", (event) => {
   }
   const control = event.target.closest("[data-preference]");
   if (!control) return;
-  preferences[control.dataset.preference] =
-    control.type === "checkbox" ? control.checked : control.value;
+  preferences[control.dataset.preference] = control.type === "checkbox"
+    ? control.checked
+    : control.type === "range"
+      ? normalizeThumbnailSize(control.value)
+      : control.value;
   persistPreferences(preferences);
+  if (control.dataset.preference === "defaultThumbnailSize") {
+    for (const side of ["left", "right"]) {
+      const panel = panels[side];
+      if (panel.thumbnailSizeCustomized) continue;
+      panel.iconSize = preferences.defaultThumbnailSize;
+      if (panel.view === "icons") {
+        applyThumbnailSize(panel);
+        const panelElement = getPanelElement(side);
+        const slider = panelElement.querySelector('[data-action="icon-size"]');
+        if (slider) slider.value = String(panel.iconSize);
+        const value = panelElement.querySelector("[data-size-value]");
+        if (value) value.textContent = String(panel.iconSize);
+      }
+    }
+  }
   if (control.dataset.preference === "directorySetSort") renderDirectorySets();
   if (
     control.dataset.preference === "showHidden" ||
@@ -1550,6 +1586,13 @@ settingsContent.addEventListener("change", (event) => {
     renderPanel("left", panels, activeSide, detectedDrives, preferences);
     renderPanel("right", panels, activeSide, detectedDrives, preferences);
   }
+});
+
+settingsContent.addEventListener("input", (event) => {
+  const slider = event.target.closest('[data-preference="defaultThumbnailSize"]');
+  if (!slider) return;
+  const value = normalizeThumbnailSize(slider.value);
+  settingsContent.querySelector("[data-default-thumbnail-size-value]").textContent = String(value);
 });
 
 settingsContent.addEventListener("dragstart", (event) => {

@@ -291,6 +291,7 @@ export function bindPanel(
   const sizeSlider = panelEl.querySelector('[data-action="icon-size"]');
   sizeSlider?.addEventListener("input", () => {
     panel.iconSize = Number(sizeSlider.value);
+    panel.thumbnailSizeCustomized = true;
     panelEl.querySelector("[data-size-value]").textContent = String(
       panel.iconSize,
     );

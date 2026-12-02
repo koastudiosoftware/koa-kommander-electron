@@ -2059,6 +2059,33 @@ kbd {
   font-size: 11px;
   font-weight: 600;
 }
+.thumbnail-default-size {
+  max-width: 560px;
+  margin: 18px 0 0;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.thumbnail-default-size-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+}
+.thumbnail-default-size-control input {
+  flex: 1;
+  accent-color: #2563eb;
+}
+.thumbnail-default-size-control output {
+  min-width: 30px;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.thumbnail-default-size-control span {
+  color: #64748b;
+  font-weight: 400;
+}
 .thumbnail-cache-field .directory-path-input {
   margin-top: 8px;
 }
