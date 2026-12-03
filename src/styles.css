@@ -2,10 +2,10 @@
 
 :root {
   color-scheme: light;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-default-family, "Segoe UI", Arial, sans-serif);
   color: #1e293b;
   background: #f1f5f9;
-  font-size: 13px;
+  font-size: var(--font-default-size, 13px);
   font-synthesis: none;
   --ink: #0f172a;
   --muted: #64748b;
@@ -817,6 +817,36 @@ kbd {
 .toast.visible {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+.file-name,
+.tile-name {
+  font-family: var(--font-file-name-family, var(--font-default-family, "Segoe UI", Arial, sans-serif));
+  font-size: var(--font-file-name-size, inherit);
+}
+.date-cell {
+  font-family: var(--font-date-family, var(--font-default-family, "Segoe UI", Arial, sans-serif));
+  font-size: var(--font-date-size, inherit);
+}
+.file-list tbody td:nth-child(2) {
+  font-family: var(--font-size-family, var(--font-default-family, "Segoe UI", Arial, sans-serif));
+  font-size: var(--font-size-size, inherit);
+}
+.pathbar,
+.pathbar .crumb,
+.pathbar .crumb-sep,
+.pathbar .path-edit-input {
+  font-family: var(--font-breadcrumb-family, var(--font-default-family, "Segoe UI", Arial, sans-serif));
+  font-size: var(--font-breadcrumb-size, inherit);
+}
+.statusbar,
+.panel-bottom {
+  font-family: var(--font-status-bar-family, var(--font-default-family, "Segoe UI", Arial, sans-serif));
+  font-size: var(--font-status-bar-size, inherit);
+}
+.toast {
+  font-family: var(--font-toast-family, var(--font-default-family, "Segoe UI", Arial, sans-serif));
+  font-size: var(--font-toast-size, inherit);
 }
 
 /* Simple application menu and placeholder toolbar */
@@ -2059,6 +2089,177 @@ kbd {
   font-size: 11px;
   font-weight: 600;
 }
+.font-settings-list {
+  display: grid;
+}
+.font-setting-row {
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+.font-setting-label {
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+}
+.font-setting-controls {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.font-family-control {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+.font-family-value {
+  min-width: 0;
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1e293b;
+}
+.font-family-control button,
+.font-picker-actions button {
+  min-width: 72px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #475569;
+  font: 11px "Segoe UI", Arial, sans-serif;
+  cursor: pointer;
+}
+.font-family-control button:hover {
+  background: #f1f5f9;
+}
+.font-family-value:focus,
+.font-size-control input:focus,
+.font-family-control button:focus,
+.font-picker-search:focus,
+.font-picker-list:focus,
+#settings-button:focus,
+#settings-button:focus-visible,
+.thumbnail-cache-field input:focus,
+.thumbnail-cache-field button:focus,
+.thumbnail-cache-actions button:focus,
+.directory-set-sort-field select:focus,
+.directory-set-list button:focus,
+.directory-set-trigger:focus,
+.directory-set-menu button:focus,
+.directory-set-field input:focus,
+.directory-set-field select:focus,
+.directory-set-field button:focus,
+.directory-set-form-actions button:focus,
+[data-new-set]:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px #3b82f626;
+}
+.font-size-control {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 10px;
+}
+.font-size-control input {
+  width: 56px;
+  height: 30px;
+  padding: 0 5px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1e293b;
+  font: 11px "Segoe UI", Arial, sans-serif;
+}
+.font-picker-backdrop[hidden] {
+  display: none;
+}
+.font-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #0f172a66;
+}
+.font-picker-dialog {
+  width: min(420px, calc(100vw - 40px));
+  padding: 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #1e293b;
+  box-shadow: 0 20px 70px #0f172a45;
+}
+.font-picker-header h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+.font-picker-search-label,
+.font-picker-preview-label {
+  display: block;
+  margin-bottom: 5px;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 600;
+}
+.font-picker-search,
+.font-picker-list {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1e293b;
+  font: 12px "Segoe UI", Arial, sans-serif;
+}
+.font-picker-search {
+  height: 32px;
+  padding: 0 8px;
+  margin-bottom: 8px;
+}
+.font-picker-list {
+  height: 190px;
+  padding: 4px;
+}
+.font-picker-preview-label {
+  margin-top: 12px;
+}
+.font-picker-preview {
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  color: #1e293b;
+  white-space: nowrap;
+}
+.font-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.font-picker-actions .settings-primary {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
 .thumbnail-default-size {
   max-width: 560px;
   margin: 18px 0 0;
@@ -2834,6 +3035,37 @@ kbd {
   border-color: #334155;
   color: #f1f5f9;
 }
+:root[data-theme="dark"] .font-setting-row {
+  border-color: #334155;
+}
+:root[data-theme="dark"] .font-setting-label,
+:root[data-theme="dark"] .font-picker-search-label,
+:root[data-theme="dark"] .font-picker-preview-label {
+  color: #cbd5e1;
+}
+:root[data-theme="dark"] .font-family-value,
+:root[data-theme="dark"] .font-size-control input,
+:root[data-theme="dark"] .font-picker-dialog,
+:root[data-theme="dark"] .font-picker-search,
+:root[data-theme="dark"] .font-picker-list,
+:root[data-theme="dark"] .font-picker-preview,
+:root[data-theme="dark"] .font-family-control button,
+:root[data-theme="dark"] .font-picker-actions button {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+:root[data-theme="dark"] .font-picker-preview {
+  border-color: #334155;
+}
+:root[data-theme="dark"] .font-family-control button:hover {
+  background: #334155;
+}
+:root[data-theme="dark"] .font-picker-actions .settings-primary {
+  background: #1e3a8a;
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
 :root[data-theme="dark"] .settings-header,
 :root[data-theme="dark"] .settings-categories {
   border-color: #334155;
@@ -2953,6 +3185,28 @@ kbd {
 
 :root[data-theme="dark"] .setting-field select:focus,
 :root[data-theme="dark"] .setting-field select:focus-visible {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px #3b82f640;
+}
+:root[data-theme="dark"] .font-family-value:focus,
+:root[data-theme="dark"] .font-size-control input:focus,
+:root[data-theme="dark"] .font-family-control button:focus,
+:root[data-theme="dark"] .font-picker-search:focus,
+:root[data-theme="dark"] .font-picker-list:focus,
+:root[data-theme="dark"] #settings-button:focus,
+:root[data-theme="dark"] #settings-button:focus-visible,
+:root[data-theme="dark"] .thumbnail-cache-field input:focus,
+:root[data-theme="dark"] .thumbnail-cache-field button:focus,
+:root[data-theme="dark"] .thumbnail-cache-actions button:focus,
+:root[data-theme="dark"] .directory-set-sort-field select:focus,
+:root[data-theme="dark"] .directory-set-list button:focus,
+:root[data-theme="dark"] .directory-set-trigger:focus,
+:root[data-theme="dark"] .directory-set-menu button:focus,
+:root[data-theme="dark"] .directory-set-field input:focus,
+:root[data-theme="dark"] .directory-set-field select:focus,
+:root[data-theme="dark"] .directory-set-field button:focus,
+:root[data-theme="dark"] .directory-set-form-actions button:focus,
+:root[data-theme="dark"] [data-new-set]:focus {
   border-color: #3b82f6;
   box-shadow: 0 0 0 2px #3b82f640;
 }
@@ -3153,6 +3407,37 @@ kbd {
     border-color: #334155;
     color: #f1f5f9;
   }
+  :root[data-theme="system"] .font-setting-row {
+    border-color: #334155;
+  }
+  :root[data-theme="system"] .font-setting-label,
+  :root[data-theme="system"] .font-picker-search-label,
+  :root[data-theme="system"] .font-picker-preview-label {
+    color: #cbd5e1;
+  }
+  :root[data-theme="system"] .font-family-value,
+  :root[data-theme="system"] .font-size-control input,
+  :root[data-theme="system"] .font-picker-dialog,
+  :root[data-theme="system"] .font-picker-search,
+  :root[data-theme="system"] .font-picker-list,
+  :root[data-theme="system"] .font-picker-preview,
+  :root[data-theme="system"] .font-family-control button,
+  :root[data-theme="system"] .font-picker-actions button {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f1f5f9;
+  }
+  :root[data-theme="system"] .font-picker-preview {
+    border-color: #334155;
+  }
+  :root[data-theme="system"] .font-family-control button:hover {
+    background: #334155;
+  }
+  :root[data-theme="system"] .font-picker-actions .settings-primary {
+    background: #1e3a8a;
+    border-color: #3b82f6;
+    color: #93c5fd;
+  }
   :root[data-theme="system"] .settings-header,
   :root[data-theme="system"] .settings-categories {
     border-color: #334155;
@@ -3169,6 +3454,28 @@ kbd {
   :root[data-theme="system"] .settings-category.active {
     background: #1e3a8a66;
     color: #60a5fa;
+  }
+  :root[data-theme="system"] .font-family-value:focus,
+  :root[data-theme="system"] .font-size-control input:focus,
+  :root[data-theme="system"] .font-family-control button:focus,
+  :root[data-theme="system"] .font-picker-search:focus,
+  :root[data-theme="system"] .font-picker-list:focus,
+  :root[data-theme="system"] #settings-button:focus,
+  :root[data-theme="system"] #settings-button:focus-visible,
+  :root[data-theme="system"] .thumbnail-cache-field input:focus,
+  :root[data-theme="system"] .thumbnail-cache-field button:focus,
+  :root[data-theme="system"] .thumbnail-cache-actions button:focus,
+  :root[data-theme="system"] .directory-set-sort-field select:focus,
+  :root[data-theme="system"] .directory-set-list button:focus,
+  :root[data-theme="system"] .directory-set-trigger:focus,
+  :root[data-theme="system"] .directory-set-menu button:focus,
+  :root[data-theme="system"] .directory-set-field input:focus,
+  :root[data-theme="system"] .directory-set-field select:focus,
+  :root[data-theme="system"] .directory-set-field button:focus,
+  :root[data-theme="system"] .directory-set-form-actions button:focus,
+  :root[data-theme="system"] [data-new-set]:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px #3b82f640;
   }
   :root[data-theme="system"] .shortcut-row {
     border-color: #334155;

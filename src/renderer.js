@@ -146,6 +146,7 @@ const defaultPreferences = {
   directoryViewStates: {},
   defaultThumbnailSize: 48,
   thumbnailCachePath: "",
+  fontSettings: {},
   keyboardShortcuts: defaultKeyboardShortcuts(),
 };
 let preferences;
@@ -262,9 +263,159 @@ const closeWindowButton = document.querySelector("#window-close");
 const appTitle = document.querySelector("#app-title");
 let defaultThumbnailCachePath = "";
 let activeFolderSizeRequest = null;
+const fontSettingDefinitions = [
+  { id: "default", label: "Default", size: 13 },
+  { id: "fileName", label: "File name", size: 11.5 },
+  { id: "date", label: "Date", size: 11.5 },
+  { id: "size", label: "Size", size: 11.5 },
+  { id: "breadcrumb", label: "Breadcrumb", size: 13 },
+  { id: "statusBar", label: "Status bar", size: 10 },
+  { id: "toast", label: "Toast", size: 11 },
+];
+const fontCssNames = {
+  default: "default",
+  fileName: "file-name",
+  date: "date",
+  size: "size",
+  breadcrumb: "breadcrumb",
+  statusBar: "status-bar",
+  toast: "toast",
+};
+const fontPickerBackdrop = document.querySelector("#font-picker-backdrop");
+const fontPickerSearch = document.querySelector("#font-picker-search");
+const fontPickerList = document.querySelector("#font-picker-list");
+const fontPickerPreview = document.querySelector("#font-picker-preview");
+let fontPickerTarget = null;
+let installedFonts = null;
+preferences.fontSettings = normalizeFontSettings(preferences.fontSettings);
+
+function normalizeFontSettings(value) {
+  const source = value && typeof value === "object" && !Array.isArray(value)
+    ? value
+    : {};
+  return Object.fromEntries(fontSettingDefinitions.map(({ id, size }) => {
+    const item = source[id] && typeof source[id] === "object" ? source[id] : {};
+    const parsedSize = Number(item.size);
+    return [id, {
+      family: typeof item.family === "string" ? item.family.trim() : "",
+      size: Number.isFinite(parsedSize)
+        ? Math.max(6, Math.min(48, Math.round(parsedSize * 2) / 2))
+        : size,
+    }];
+  }));
+}
+
+function cssFontName(family) {
+  return `"${String(family).replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
+}
+
+function fontStack(family) {
+  const fallback = '"Segoe UI", Arial, sans-serif';
+  return family ? `${cssFontName(family)}, var(--font-default-family, ${fallback})` : `var(--font-default-family, ${fallback})`;
+}
+
+function updateFontNamePreviews() {
+  const defaults = preferences.fontSettings.default;
+  settingsContent.querySelectorAll("[data-font-family]").forEach((input) => {
+    const setting = preferences.fontSettings[input.dataset.fontFamily];
+    if (!setting) return;
+    input.style.fontFamily = fontStack(setting.family || defaults.family);
+    input.style.fontSize = `${setting.size}px`;
+  });
+}
+
+function applyFontSettings() {
+  const root = document.documentElement;
+  const defaults = preferences.fontSettings.default;
+  const defaultFallback = '"Segoe UI", Arial, sans-serif';
+  root.style.setProperty(
+    "--font-default-family",
+    defaults.family ? `${cssFontName(defaults.family)}, ${defaultFallback}` : defaultFallback,
+  );
+  root.style.setProperty("--font-default-size", `${defaults.size}px`);
+  for (const { id } of fontSettingDefinitions) {
+    if (id === "default") continue;
+    const setting = preferences.fontSettings[id];
+    const cssName = fontCssNames[id];
+    const familyProperty = `--font-${cssName}-family`;
+    if (setting.family) root.style.setProperty(familyProperty, fontStack(setting.family));
+    else root.style.removeProperty(familyProperty);
+    root.style.setProperty(`--font-${cssName}-size`, `${setting.size}px`);
+  }
+  updateFontNamePreviews();
+}
+
+function populateFontPicker() {
+  if (!fontPickerTarget) return;
+  const selectedFamily = fontPickerList.value;
+  const search = fontPickerSearch.value.trim().toLocaleLowerCase();
+  fontPickerList.replaceChildren(new Option("System default", ""));
+  const names = (installedFonts || ["Segoe UI", "Arial"]).filter((name) =>
+    name.toLocaleLowerCase().includes(search),
+  );
+  const currentFamily = preferences.fontSettings[fontPickerTarget].family;
+  if (currentFamily && !names.some((name) => name.toLocaleLowerCase() === currentFamily.toLocaleLowerCase()) && currentFamily.toLocaleLowerCase().includes(search)) {
+    names.unshift(`${currentFamily}`);
+  }
+  for (const family of names) fontPickerList.add(new Option(family, family));
+  const desiredFamily = selectedFamily || currentFamily;
+  fontPickerList.value = [...fontPickerList.options].some((option) =>
+    option.value.toLocaleLowerCase() === desiredFamily.toLocaleLowerCase(),
+  ) ? desiredFamily : "";
+  updateFontPickerPreview();
+}
+
+function updateFontPickerPreview() {
+  if (!fontPickerTarget) return;
+  const setting = preferences.fontSettings[fontPickerTarget];
+  const family = fontPickerList.value || preferences.fontSettings.default.family;
+  fontPickerPreview.style.fontFamily = fontStack(family);
+  fontPickerPreview.style.fontSize = `${setting.size}px`;
+}
+
+function closeFontPicker() {
+  fontPickerBackdrop.hidden = true;
+  fontPickerTarget = null;
+}
+
+async function openFontPicker(target) {
+  fontPickerTarget = target;
+  fontPickerSearch.value = "";
+  fontPickerList.replaceChildren(new Option("Loading installed fonts…", ""));
+  fontPickerBackdrop.hidden = false;
+  try {
+    installedFonts ||= await window.fileManager.installedFonts();
+  } catch (error) {
+    installedFonts = ["Segoe UI", "Arial"];
+    toast(error.message || "Could not load installed fonts.");
+  }
+  if (!fontPickerBackdrop.hidden && fontPickerTarget === target) {
+    populateFontPicker();
+    fontPickerSearch.focus();
+  }
+}
+
+function applyFontPickerSelection() {
+  if (!fontPickerTarget) return;
+  preferences.fontSettings[fontPickerTarget].family = fontPickerList.value;
+  persistPreferences(preferences);
+  applyFontSettings();
+  closeFontPicker();
+  renderSettingsCategory();
+}
 
 const workspaceElement = document.querySelector(".workspace");
 const splitterElement = document.querySelector(".splitter");
+applyFontSettings();
+
+fontPickerSearch.addEventListener("input", populateFontPicker);
+fontPickerList.addEventListener("change", updateFontPickerPreview);
+fontPickerList.addEventListener("dblclick", applyFontPickerSelection);
+document.querySelector("#font-picker-cancel").addEventListener("click", closeFontPicker);
+document.querySelector("#font-picker-apply").addEventListener("click", applyFontPickerSelection);
+fontPickerBackdrop.addEventListener("click", (event) => {
+  if (event.target === fontPickerBackdrop) closeFontPicker();
+});
 
 initDrivesService({
   panels,
@@ -466,6 +617,7 @@ window.addEventListener("storage", (event) => {
     savedPreferences = event.newValue ? JSON.parse(event.newValue) : {};
     preferences = { ...defaultPreferences, ...savedPreferences };
     preferences.keyboardShortcuts = normalizeKeyboardShortcuts(preferences.keyboardShortcuts);
+    preferences.fontSettings = normalizeFontSettings(preferences.fontSettings);
     if (typeof preferences.thumbnailCachePath !== "string")
       preferences.thumbnailCachePath = "";
     if (
@@ -488,6 +640,7 @@ window.addEventListener("storage", (event) => {
     }
     delete preferences.bookmarks;
     document.documentElement.dataset.theme = preferences.theme;
+    applyFontSettings();
     if (layoutInitialized) {
       restoreDirectoryViewState(panels.left.path, panels.left);
       restoreDirectoryViewState(panels.right.path, panels.right);
@@ -1327,6 +1480,10 @@ document.addEventListener("keydown", async (event) => {
       return;
     }
   }
+  if (!fontPickerBackdrop.hidden) {
+    if (event.key === "Escape") closeFontPicker();
+    return;
+  }
   if (!nameDialogBackdrop.hidden) {
     if (event.key === "Escape") finishNameDialog(null);
     return;
@@ -1535,6 +1692,17 @@ document.querySelectorAll(".settings-category").forEach((button) =>
 );
 
 settingsContent.addEventListener("change", (event) => {
+  const fontSizeControl = event.target.closest("[data-font-size]");
+  if (fontSizeControl) {
+    const setting = preferences.fontSettings[fontSizeControl.dataset.fontSize];
+    setting.size = normalizeFontSettings({
+      [fontSizeControl.dataset.fontSize]: { ...setting, size: fontSizeControl.value },
+    })[fontSizeControl.dataset.fontSize].size;
+    fontSizeControl.value = String(setting.size);
+    persistPreferences(preferences);
+    applyFontSettings();
+    return;
+  }
   const setField = event.target.closest("[data-set-field]");
   const draft = getDirectorySetDraft();
   if (setField && draft) {
@@ -1589,6 +1757,16 @@ settingsContent.addEventListener("change", (event) => {
 });
 
 settingsContent.addEventListener("input", (event) => {
+  const fontSizeControl = event.target.closest("[data-font-size]");
+  if (fontSizeControl) {
+    const size = Number(fontSizeControl.value);
+    if (Number.isFinite(size) && size >= 6 && size <= 48) {
+      preferences.fontSettings[fontSizeControl.dataset.fontSize].size = Math.round(size * 2) / 2;
+      applyFontSettings();
+      if (fontPickerTarget === fontSizeControl.dataset.fontSize) updateFontPickerPreview();
+    }
+    return;
+  }
   const slider = event.target.closest('[data-preference="defaultThumbnailSize"]');
   if (!slider) return;
   const value = normalizeThumbnailSize(slider.value);
@@ -1677,6 +1855,11 @@ settingsContent.addEventListener("input", (event) => {
 });
 
 settingsContent.addEventListener("click", async (event) => {
+  const fontBrowse = event.target.closest("[data-font-browse]");
+  if (fontBrowse) {
+    openFontPicker(fontBrowse.dataset.fontBrowse);
+    return;
+  }
   const shortcutCapture = event.target.closest("[data-shortcut-capture]");
   if (shortcutCapture) {
     settingsContent.querySelectorAll("[data-shortcut-capture]").forEach((button) => {

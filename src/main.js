@@ -111,6 +111,27 @@ function runPowerShell(script, env = {}, timeout = 10000) {
   });
 }
 
+let installedFontsPromise = null;
+async function getInstalledFonts() {
+  if (installedFontsPromise) return installedFontsPromise;
+  installedFontsPromise = (async () => {
+    if (process.platform !== 'win32') return ['Arial'];
+    try {
+      const script = "Add-Type -AssemblyName System.Drawing; $families = (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name } | Sort-Object -Unique; ConvertTo-Json -InputObject @($families) -Compress";
+      const output = await runPowerShell(script, {}, 15000);
+      const parsed = JSON.parse(output || '[]');
+      const names = (Array.isArray(parsed) ? parsed : [parsed])
+        .filter((name) => typeof name === 'string' && name.trim())
+        .map((name) => name.trim());
+      return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+    } catch {
+      installedFontsPromise = null;
+      throw new Error('Could not read the fonts installed on this system.');
+    }
+  })();
+  return installedFontsPromise;
+}
+
 async function requestSafeDeviceEject(driveName) {
   const script = String.raw`$ErrorActionPreference = 'Stop'
 $driveLetter = $env:KOA_KOMMANDER_DRIVE.TrimEnd(':')
@@ -623,6 +644,8 @@ ipcMain.on('app:window-control', (event, action) => {
 ipcMain.handle('app:window-is-maximized', (event) =>
   BrowserWindow.fromWebContents(event.sender)?.isMaximized() || false,
 );
+
+ipcMain.handle('fonts:installed', () => getInstalledFonts());
 
 /**
  * Retrieves file information for a directory entry.

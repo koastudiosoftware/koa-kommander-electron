@@ -16,6 +16,15 @@ let settingsCategory = "files";
 let defaultThumbnailCachePath = "";
 let directorySetDraft = null;
 let savePreferences, renderPanel, currentActiveSide, detectedDrives;
+const fontCssNames = {
+  default: "default",
+  fileName: "file-name",
+  date: "date",
+  size: "size",
+  breadcrumb: "breadcrumb",
+  statusBar: "status-bar",
+  toast: "toast",
+};
 
 /**
  * Initializes the settings service with the provided configuration.
@@ -271,6 +280,25 @@ export function renderSettingsCategory() {
     settingsContent.innerHTML = `<h2>Date &amp; Time</h2><p class="settings-description">Choose how modification dates and times appear in the panels.</p><label class="setting-field"><span>Date format</span><select data-preference="dateFormat"><option value="us" ${prefs.dateFormat === "us" ? "selected" : ""}>MM/DD/YYYY (American)</option><option value="eu" ${prefs.dateFormat === "eu" ? "selected" : ""}>DD/MM/YYYY (European)</option><option value="iso-dash" ${prefs.dateFormat === "iso-dash" ? "selected" : ""}>YYYY-MM-DD</option><option value="iso-slash" ${prefs.dateFormat === "iso-slash" ? "selected" : ""}>YYYY/MM/DD</option></select></label><label class="setting-field date-time-field"><span>Time format</span><select data-preference="timeFormat"><option value="12h" ${prefs.timeFormat === "12h" ? "selected" : ""}>12-hour with AM/PM</option><option value="24h" ${prefs.timeFormat === "24h" ? "selected" : ""}>24-hour, no leading zero</option><option value="24h-padded" ${prefs.timeFormat === "24h-padded" ? "selected" : ""}>24-hour, leading zero</option></select></label>`;
   } else if (settingsCategory === "theme") {
     settingsContent.innerHTML = `<h2>Theme</h2><p class="settings-description">Choose the appearance used by the file manager.</p><label class="setting-field"><span>Color theme</span><select data-preference="theme"><option value="system" ${prefs.theme === "system" ? "selected" : ""}>System</option><option value="light" ${prefs.theme === "light" ? "selected" : ""}>Light</option><option value="dark" ${prefs.theme === "dark" ? "selected" : ""}>Dark</option></select></label>`;
+  } else if (settingsCategory === "fonts") {
+    const definitions = [
+      ["default", "Default"],
+      ["fileName", "File name"],
+      ["date", "Date"],
+      ["size", "Size"],
+      ["breadcrumb", "Breadcrumb"],
+      ["statusBar", "Status bar"],
+      ["toast", "Toast"],
+    ];
+    const rows = definitions.map(([id, label]) => {
+      const setting = prefs.fontSettings[id];
+      const fallback = '"Segoe UI", Arial, sans-serif';
+      const family = id === "default"
+        ? `var(--font-default-family, ${fallback})`
+        : `var(--font-${fontCssNames[id]}-family, var(--font-default-family, ${fallback}))`;
+      return `<div class="font-setting-row"><label class="font-setting-label">${label}</label><div class="font-setting-controls"><div class="font-family-control"><input class="font-family-value" type="text" value="${escapeHtml(setting.family)}" readonly aria-label="Selected ${label.toLowerCase()} font" style="font-family:${family};font-size:${setting.size}px"><button type="button" data-font-browse="${id}">Browse…</button></div><label class="font-size-control"><span>Size</span><input type="number" min="6" max="48" step="0.5" value="${setting.size}" data-font-size="${id}" aria-label="${label} font size"><span>px</span></label></div></div>`;
+    }).join("");
+    settingsContent.innerHTML = `<h2>Fonts</h2><p class="settings-description">Choose a font and size for each part of the app. Leave a font blank to use the current fallback stack: Segoe UI, Arial, system sans-serif.</p><div class="font-settings-list">${rows}</div>`;
   } else if (settingsCategory === "thumbnails") {
     settingsContent.innerHTML = `<h2>Thumbnails</h2><p class="settings-description">Choose a default thumbnail size and where generated image previews are stored.</p><div class="thumbnail-default-size"><label for="default-thumbnail-size">Default thumbnail size</label><div class="thumbnail-default-size-control"><input id="default-thumbnail-size" type="range" min="32" max="160" step="8" value="${prefs.defaultThumbnailSize}" data-preference="defaultThumbnailSize" aria-label="Default thumbnail size"><output data-default-thumbnail-size-value for="default-thumbnail-size">${prefs.defaultThumbnailSize}</output><span>px</span></div></div><div class="thumbnail-cache-field"><label for="thumbnail-cache-path">Cache folder</label><div class="directory-path-input"><input id="thumbnail-cache-path" data-preference="thumbnailCachePath" value="${escapeHtml(prefs.thumbnailCachePath)}" placeholder="Default location"><button data-cache-browse>Browse…</button></div><p class="settings-hint">Leave blank to use the default cache folder: <span id="thumbnail-cache-default-path">Loading…</span></p></div><div class="thumbnail-cache-actions"><button class="settings-secondary" data-cache-default>Use default folder</button><button class="settings-primary" data-clear-thumbnail-cache>Clear thumbnail cache</button></div><p class="settings-hint" id="thumbnail-cache-status" role="status"></p>`;
     window.fileManager

@@ -79,10 +79,22 @@
         <button class="settings-category active" data-category="files">Files &amp; Folders</button>
         <button class="settings-category" data-category="date-time">Date &amp; Time</button>
         <button class="settings-category" data-category="theme">Theme</button>
+        <button class="settings-category" data-category="fonts">Fonts</button>
         <button class="settings-category" data-category="thumbnails">Thumbnails</button>
         <button class="settings-category" data-category="directory-sets">Directory Sets</button>
         <button class="settings-category" data-category="keyboard-shortcuts">Keyboard Shortcuts</button>
       </nav><div class="settings-content" id="settings-content"></div></div>
+    </section>
+  </div>
+  <div class="font-picker-backdrop" id="font-picker-backdrop" hidden>
+    <section class="font-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="font-picker-title">
+      <header class="font-picker-header"><h2 id="font-picker-title">Choose Font</h2></header>
+      <label class="font-picker-search-label" for="font-picker-search">Search installed fonts</label>
+      <input id="font-picker-search" class="font-picker-search" type="search" autocomplete="off" spellcheck="false">
+      <select id="font-picker-list" class="font-picker-list" size="10" aria-label="Installed fonts"></select>
+      <div class="font-picker-preview-label">Preview</div>
+      <div id="font-picker-preview" class="font-picker-preview">Aa Bb Cc 123</div>
+      <footer class="font-picker-actions"><button class="settings-secondary" id="font-picker-cancel" type="button">Cancel</button><button class="settings-primary" id="font-picker-apply" type="button">Use Font</button></footer>
     </section>
   </div>
   <div class="name-dialog-backdrop" id="name-dialog-backdrop" hidden>

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("fileManager", {
   versionInfo: () => ipcRenderer.invoke("app:version-info"),
+  installedFonts: () => ipcRenderer.invoke("fonts:installed"),
   roots: () => ipcRenderer.invoke("fs:roots"),
   ejectDrive: (driveRoot) => ipcRenderer.invoke("fs:eject-drive", driveRoot),
   onRestoreDirectoryWatch: (callback) => {
